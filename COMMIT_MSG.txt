@@ -1,0 +1,10 @@
+﻿fix(gatewaySession): separate 401/429 retry counters and guard maxTotalAttempts
+
+- Extend RequestPolicyOptions with maxRefreshAttempts and maxTotalAttempts
+  (defaulting total cap to 1 + maxRefreshAttempts + max429Retries).
+- Guard invalid maxTotalAttempts values (non-finite or <= 0) before entering
+  the retry loop and check AbortSignal at the start of each attempt.
+- Track refreshAttempts, retry429Count, and totalAttempts independently to
+  prevent unbounded 401/429 alternating retry loops.
+- Add boundary and error-propagation tests in tests/session-auth.test.mjs
+  (38/38 passing via npm run test:session).

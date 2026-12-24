@@ -1,0 +1,14 @@
+﻿[
+    {
+        "File":  "src\\gatewaySession.ts",
+        "Lines":  219,
+        "Match":  true,
+        "SHA256":  "65CCA2B47744F95C6119B814493BFA5704DDA8641F51F9C9E2C30B01528EE053"
+    },
+    {
+        "File":  "tests\\session-auth.test.mjs",
+        "Lines":  1509,
+        "Match":  true,
+        "SHA256":  "36E0E6DAB48A05B3ADEF2942A47730F74165F09B7BD1BC68B811E184688F7A7E"
+    }
+]
