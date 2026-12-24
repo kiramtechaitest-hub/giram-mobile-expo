@@ -2,12 +2,12 @@
 
 on:
   schedule:
-    # 매주 월요일 09:00 KST (UTC 00:00)
+    # Every Monday 09:00 KST (UTC 00:00)
     - cron: '0 0 * * 1'
   workflow_dispatch:
     inputs:
       tag_filter:
-        description: '선택적 -TagFilter 값 (비워두면 전체 검증)'
+        description: 'Optional -TagFilter value (leave empty to verify all)'
         required: false
         default: ''
 
@@ -30,7 +30,7 @@ jobs:
 
       - name: Run backup verification script
         id: verify
-        shell: pwsh
+        shell: powershell
         env:
           TAG_FILTER: ${{ inputs.tag_filter }}
           BACKUP_SSH_KEY_PATH: ${{ secrets.BACKUP_SSH_KEY_PATH }}
@@ -63,17 +63,17 @@ jobs:
         uses: actions/github-script@v7
         with:
           script: |
-            const title = '[Backup Alert] verify-remote-backups.ps1 실패';
+            const title = '[Backup Alert] verify-remote-backups.ps1 failed';
             const runUrl = `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`;
             const body = [
-              'Self-hosted runner(`giram-ai`)에서 원격 백업 무결성 검증이 실패했습니다.',
+              'Remote backup integrity verification failed on self-hosted runner (`giram-ai`).',
               '',
               `- **Workflow:** ${context.workflow}`,
               `- **Run:** ${runUrl}`,
               `- **Event:** ${context.eventName}`,
               `- **TagFilter:** \`${process.env.TAG_FILTER || '(none)'}\``,
               '',
-              '워크플로우 실행 페이지의 `remote-backup-verification-log` 아티팩트를 확인하세요.'
+              'Check the `remote-backup-verification-log` artifact on the workflow run page.'
             ].join('\n');
 
             const issues = await github.rest.issues.listForRepo({
@@ -89,7 +89,7 @@ jobs:
                 owner: context.repo.owner,
                 repo: context.repo.repo,
                 issue_number: existing.number,
-                body: `재실행에서도 실패했습니다.\n\n${body}`
+                body: `Failed again on re-run.\n\n${body}`
               });
             } else {
               await github.rest.issues.create({
