@@ -1,0 +1,24 @@
+{
+    "name":  "giram-mobile-expo",
+    "version":  "1.0.0",
+    "main":  "index.ts",
+    "dependencies":  {
+                         "expo":  "~58.1.5",
+                         "expo-secure-store":  "~58.0.4",
+                         "expo-status-bar":  "~58.0.6",
+                         "react":  "19.3.0",
+                         "react-native":  "0.88.2"
+                     },
+    "devDependencies":  {
+                            "@types/react":  "~19.3.0",
+                            "typescript":  "~6.0.3"
+                        },
+    "scripts":  {
+                    "start":  "expo start",
+                    "android":  "expo start --android",
+                    "ios":  "expo start --ios",
+                    "web":  "expo start --web",
+                    "test:session":  "npx tsc --ignoreConfig --ignoreDeprecations 6.0 --outDir .test-dist --module commonjs --moduleResolution bundler --target es2022 --esModuleInterop --skipLibCheck ./src/sessionStore.ts ./src/gatewaySession.ts ./src/aiGatewayClient.ts \u0026\u0026 node -e \"const fs=require(\u0027fs\u0027);fs.writeFileSync(\u0027.test-dist/package.json\u0027,JSON.stringify({type:\u0027commonjs\u0027}))\" \u0026\u0026 node --import ./tests/register-mocks.mjs --test ./tests/real-session.test.mjs ./tests/session-auth.test.mjs"
+                },
+    "private":  true
+}

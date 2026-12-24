@@ -1,0 +1,28 @@
+{
+  "cli": {
+    "version": ">= 13.0.0"
+  },
+  "build": {
+    "development": {
+      "developmentClient": true,
+      "distribution": "internal",
+      "env": {
+        "EXPO_PUBLIC_AI_GATEWAY_URL": "https://ai.giram.internal",
+        "EXPO_PUBLIC_AI_GATEWAY_MODEL": "gpt-4o-mini"
+      }
+    },
+    "preview": {
+      "distribution": "internal",
+      "env": {
+        "EXPO_PUBLIC_AI_GATEWAY_URL": "https://ai.giram.internal",
+        "EXPO_PUBLIC_AI_GATEWAY_MODEL": "gpt-4o-mini"
+      }
+    },
+    "production": {
+      "env": {
+        "EXPO_PUBLIC_AI_GATEWAY_URL": "https://ai.giram.internal",
+        "EXPO_PUBLIC_AI_GATEWAY_MODEL": "gpt-4o-mini"
+      }
+    }
+  }
+}
