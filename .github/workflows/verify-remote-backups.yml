@@ -1,0 +1,104 @@
+﻿name: Verify Remote Backups (Self-Hosted)
+
+on:
+  schedule:
+    # 매주 월요일 09:00 KST (UTC 00:00)
+    - cron: '0 0 * * 1'
+  workflow_dispatch:
+    inputs:
+      tag_filter:
+        description: '선택적 -TagFilter 값 (비워두면 전체 검증)'
+        required: false
+        default: ''
+
+permissions:
+  issues: write
+  contents: read
+
+concurrency:
+  group: verify-remote-backups-giram-ai
+  cancel-in-progress: false
+
+jobs:
+  verify-backups:
+    runs-on: [self-hosted, windows, giram-ai]
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Run backup verification script
+        id: verify
+        shell: pwsh
+        env:
+          TAG_FILTER: ${{ inputs.tag_filter }}
+          BACKUP_SSH_KEY_PATH: ${{ secrets.BACKUP_SSH_KEY_PATH }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $logDir = Join-Path $PWD 'artifacts'
+          New-Item -ItemType Directory -Force -Path $logDir | Out-Null
+          $logPath = Join-Path $logDir 'verify-remote-backups.log'
+
+          $argsList = @()
+          if (-not [string]::IsNullOrWhiteSpace($env:TAG_FILTER)) {
+            $argsList += @('-TagFilter', $env:TAG_FILTER)
+          }
+
+          & .\scripts\verify-remote-backups.ps1 @argsList 2>&1 | Tee-Object -FilePath $logPath
+          if ($LASTEXITCODE -ne 0) {
+            exit $LASTEXITCODE
+          }
+
+      - name: Upload verification log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: remote-backup-verification-log
+          path: artifacts/verify-remote-backups.log
+          retention-days: 30
+
+      - name: Create or update GitHub Issue on failure
+        if: failure()
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const title = '[Backup Alert] verify-remote-backups.ps1 실패';
+            const runUrl = `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`;
+            const body = [
+              'Self-hosted runner(`giram-ai`)에서 원격 백업 무결성 검증이 실패했습니다.',
+              '',
+              `- **Workflow:** ${context.workflow}`,
+              `- **Run:** ${runUrl}`,
+              `- **Event:** ${context.eventName}`,
+              `- **TagFilter:** \`${process.env.TAG_FILTER || '(none)'}\``,
+              '',
+              '워크플로우 실행 페이지의 `remote-backup-verification-log` 아티팩트를 확인하세요.'
+            ].join('\n');
+
+            const issues = await github.rest.issues.listForRepo({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              state: 'open',
+              per_page: 50
+            });
+
+            const existing = issues.data.find((i) => i.title === title);
+            if (existing) {
+              await github.rest.issues.createComment({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                issue_number: existing.number,
+                body: `재실행에서도 실패했습니다.\n\n${body}`
+              });
+            } else {
+              await github.rest.issues.create({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                title,
+                body,
+                labels: ['backup', 'alert']
+              });
+            }
+        env:
+          TAG_FILTER: ${{ inputs.tag_filter }}
