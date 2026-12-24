@@ -1,4 +1,4 @@
-﻿fix(gatewaySession): separate 401/429 retry counters and guard maxTotalAttempts
+fix(gatewaySession): separate 401/429 retry counters and guard maxTotalAttempts
 
 - Extend RequestPolicyOptions with maxRefreshAttempts and maxTotalAttempts
   (defaulting total cap to 1 + maxRefreshAttempts + max429Retries).
