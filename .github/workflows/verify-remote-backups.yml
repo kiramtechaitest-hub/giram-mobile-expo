@@ -30,7 +30,7 @@ jobs:
 
       - name: Run backup verification script
         id: verify
-        shell: powershell
+        shell: powershell -ExecutionPolicy Bypass -Command "{0}"
         env:
           TAG_FILTER: ${{ inputs.tag_filter }}
           BACKUP_SSH_KEY_PATH: ${{ secrets.BACKUP_SSH_KEY_PATH }}
@@ -45,7 +45,7 @@ jobs:
             $argsList += @('-TagFilter', $env:TAG_FILTER)
           }
 
-          & .\scripts\verify-remote-backups.ps1 @argsList 2>&1 | Tee-Object -FilePath $logPath
+          powershell -ExecutionPolicy Bypass -File .\scripts\verify-remote-backups.ps1 @argsList 2>&1 | Tee-Object -FilePath $logPath
           if ($LASTEXITCODE -ne 0) {
             exit $LASTEXITCODE
           }
@@ -102,3 +102,4 @@ jobs:
             }
         env:
           TAG_FILTER: ${{ inputs.tag_filter }}
+
