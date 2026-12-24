@@ -25,11 +25,18 @@ jobs:
     timeout-minutes: 20
 
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-        with:
-          path: repo-verify
+      - name: Clone or sync repository
+        shell: powershell -ExecutionPolicy Bypass -Command "{0}"
+        run: |
+          $dst = "C:\actions-runner-work\repo-verify"
+          if (-not (Test-Path "$dst\.git")) {
+            New-Item -ItemType Directory -Path (Split-Path $dst) -Force | Out-Null
+            git clone --depth 1 --branch main https://github.com/kiramtechaitest-hub/giram-mobile-expo.git $dst
+          } else {
+            git -C $dst fetch origin main --depth 1
+            git -C $dst reset --hard origin/main
+          }
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Run backup verification script
         id: verify
         shell: powershell -ExecutionPolicy Bypass -Command "{0}"
@@ -47,7 +54,7 @@ jobs:
             $argsList += @('-TagFilter', $env:TAG_FILTER)
           }
 
-          powershell -ExecutionPolicy Bypass -File .\repo-verify\scripts\verify-remote-backups.ps1 @argsList 2>&1 | Tee-Object -FilePath $logPath
+          powershell -ExecutionPolicy Bypass -File C:\actions-runner-work\repo-verify\scripts\verify-remote-backups.ps1 @argsList 2>&1 | Tee-Object -FilePath $logPath
           if ($LASTEXITCODE -ne 0) {
             exit $LASTEXITCODE
           }
@@ -104,5 +111,6 @@ jobs:
             }
         env:
           TAG_FILTER: ${{ inputs.tag_filter }}
+
 
 
