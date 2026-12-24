@@ -41,3 +41,8 @@ yarn-error.*
 *.png
 window_dump*.xml
 logcat-*.txt
+# release archives and checksums
+releases/
+giram-mobile-expo-release-*.zip
+giram-mobile-expo-release-*.zip.sha256
+release-checksum.json
