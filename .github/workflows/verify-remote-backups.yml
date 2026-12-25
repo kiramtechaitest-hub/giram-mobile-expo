@@ -46,7 +46,9 @@ jobs:
               $scriptPath = $fallbackPs
             }
 
-            & pwsh -NoProfile -ExecutionPolicy Bypass -File $scriptPath
+            $psCmd = Get-Command pwsh -ErrorAction SilentlyContinue
+if (-not $psCmd) { $psCmd = Get-Command powershell.exe -ErrorAction Stop }
+& $psCmd.Source -NoProfile -ExecutionPolicy Bypass -File $scriptPath
           }
           finally {
             foreach ($p in @($workDir, $bareDir, $knownHosts, $fallbackPs)) {
@@ -55,3 +57,4 @@ jobs:
               }
             }
           }
+
