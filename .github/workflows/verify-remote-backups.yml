@@ -1,4 +1,4 @@
-﻿name: Verify Remote Backups
+name: Verify Remote Backups
 
 on:
   workflow_dispatch:
@@ -25,8 +25,22 @@ jobs:
           $repoUrl    = "${{ github.server_url }}/${{ github.repository }}.git"
 
           try {
+            if (-not (Test-Path -LiteralPath $keyPath -PathType Leaf)) {
+              throw "SSH private key not found: $keyPath"
+            }
+            $keyInfo = Get-Item -LiteralPath $keyPath
+            if ($keyInfo.Length -eq 0) {
+              throw "SSH private key is empty: $keyPath"
+            }
+            $derivedPubKey = & ssh-keygen -y -f $keyPath 2>&1
+            if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace(($derivedPubKey -join ""))) {
+              throw "SSH private key validation failed (exit code: $LASTEXITCODE): $($derivedPubKey -join ' ')"
+            }
+            Write-Host "SSH private key validated (derived public key prefix: $(($derivedPubKey[0] -split ' ')[0..1] -join ' '))"
+
             ssh -vvv -i $keyPath `
               -o BatchMode=yes `
+              -o IdentitiesOnly=yes `
               -o StrictHostKeyChecking=accept-new `
               -o UserKnownHostsFile=$knownHosts `
               -o ConnectTimeout=10 `
