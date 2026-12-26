@@ -16,7 +16,7 @@ jobs:
         run: |
           $ErrorActionPreference = "Stop"
 
-          $keyPath    = "C:\actions-runner-giram-ai\.ssh\id_ed25519_giram_backup"
+          $keyPath    = "C:\actions-runner-giram-ai\.ssh\id_ed25519_giram_backup_v2"
           $runId      = $env:GITHUB_RUN_ID
           $workDir    = Join-Path $env:RUNNER_TEMP "repo-verify-$runId"
           $bareDir    = Join-Path $env:RUNNER_TEMP "repo-verify-bare-$runId.git"
