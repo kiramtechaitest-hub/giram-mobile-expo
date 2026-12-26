@@ -64,7 +64,7 @@ jobs:
 
             $psCmd = Get-Command pwsh -ErrorAction SilentlyContinue
             if (-not $psCmd) { $psCmd = Get-Command powershell.exe -ErrorAction Stop }
-            & $psCmd.Source -NoProfile -ExecutionPolicy Bypass -File $scriptPath
+            & $psCmd.Source -NoProfile -ExecutionPolicy Bypass -File $scriptPath -KeyPath $keyPath
           }
           finally {
             foreach ($p in @($workDir, $bareDir, $knownHosts, $fallbackPs)) {

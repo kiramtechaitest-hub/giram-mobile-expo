@@ -2,7 +2,8 @@
 param(
     [string]$TargetHost = $(if ($env:GIRAM_BACKUP_HOST) { $env:GIRAM_BACKUP_HOST } else { 'giram-ai' }),
     [string]$RemoteRoot = $(if ($env:GIRAM_BACKUP_ROOT) { $env:GIRAM_BACKUP_ROOT } else { '~/backups/giram-mobile-expo' }),
-    [string[]]$TagFilter = @()
+    [string[]]$TagFilter = @(),
+    [string]$KeyPath = ''
 )
 
 Set-StrictMode -Version Latest
@@ -59,7 +60,7 @@ $bashLines = @(
 
 $remoteScriptLf = (($bashLines -join "`n") -replace "`r", '') + "`n"
 $encoded = [Convert]::ToBase64String([System.Text.Encoding]::UTF8.GetBytes($remoteScriptLf))
-$keyPath = if ($env:SSH_KEY_PATH) { $env:SSH_KEY_PATH } elseif ($env:GIRAM_SSH_KEY_PATH) { $env:GIRAM_SSH_KEY_PATH } else { $null }
+$keyPath = if ($KeyPath) { $KeyPath } elseif ($env:SSH_KEY_PATH) { $env:SSH_KEY_PATH } elseif ($env:GIRAM_SSH_KEY_PATH) { $env:GIRAM_SSH_KEY_PATH } else { $null }
 $sshArgs = @('-o', 'BatchMode=yes', '-o', 'StrictHostKeyChecking=accept-new')
 if ($keyPath -and (Test-Path -LiteralPath $keyPath -PathType Leaf)) {
     $sshArgs += @('-i', $keyPath, '-o', 'IdentitiesOnly=yes')
