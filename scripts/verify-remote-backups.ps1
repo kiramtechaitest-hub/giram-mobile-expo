@@ -59,7 +59,13 @@ $bashLines = @(
 
 $remoteScriptLf = (($bashLines -join "`n") -replace "`r", '') + "`n"
 $encoded = [Convert]::ToBase64String([System.Text.Encoding]::UTF8.GetBytes($remoteScriptLf))
-& ssh -o BatchMode=yes $TargetHost "printf '%s' '$encoded' | base64 -d | bash -s"
+$keyPath = if ($env:SSH_KEY_PATH) { $env:SSH_KEY_PATH } elseif ($env:GIRAM_SSH_KEY_PATH) { $env:GIRAM_SSH_KEY_PATH } else { $null }
+$sshArgs = @('-o', 'BatchMode=yes', '-o', 'StrictHostKeyChecking=accept-new')
+if ($keyPath -and (Test-Path -LiteralPath $keyPath -PathType Leaf)) {
+    $sshArgs += @('-i', $keyPath, '-o', 'IdentitiesOnly=yes')
+}
+$remoteCmd = "printf '%s' '$encoded' | base64 -d | bash -s"
+& ssh @sshArgs $TargetHost $remoteCmd
 $exitCode = $LASTEXITCODE
 if ($exitCode -ne 0) {
     throw "Remote backup verification failed (exit code: $exitCode)"
