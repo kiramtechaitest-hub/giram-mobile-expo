@@ -8,9 +8,11 @@ on:
 jobs:
   verify:
     runs-on: [self-hosted, giram-ai]
+    defaults:
+      run:
+        shell: powershell -NoProfile -ExecutionPolicy Bypass -Command "{0}"
     steps:
       - name: Run backup verification via RUNNER_TEMP bypass
-        shell: powershell
         run: |
           $ErrorActionPreference = "Stop"
 
@@ -55,6 +57,5 @@ jobs:
               if ($p -and (Test-Path -LiteralPath $p)) {
                 Remove-Item -LiteralPath $p -Recurse -Force -ErrorAction SilentlyContinue
               }
-              
             }
           }
