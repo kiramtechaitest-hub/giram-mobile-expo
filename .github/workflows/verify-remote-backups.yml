@@ -50,6 +50,8 @@ jobs:
               Remove-Item -LiteralPath $workDir -Recurse -Force
             }
             git clone --depth 1 --branch "${{ github.ref_name }}" $repoUrl $workDir
+$env:SSH_KEY_PATH = $keyPath
+$env:GIT_SSH_COMMAND = "ssh -i `"$keyPath`" -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=accept-new"
 
             $scriptPath = Join-Path $workDir "scripts\verify-remote-backups.ps1"
             if (-not (Test-Path -LiteralPath $scriptPath)) {
@@ -57,8 +59,12 @@ jobs:
                 Remove-Item -LiteralPath $bareDir -Recurse -Force
               }
               git clone --bare --depth 1 --branch "${{ github.ref_name }}" $repoUrl $bareDir
+              $env:SSH_KEY_PATH = $keyPath
+              $env:GIT_SSH_COMMAND = "ssh -i `"$keyPath`" -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=accept-new"
               git --git-dir=$bareDir show "HEAD:scripts/verify-remote-backups.ps1" |
                 Set-Content -LiteralPath $fallbackPs -Encoding UTF8
+              $env:SSH_KEY_PATH = $keyPath
+              $env:GIT_SSH_COMMAND = "ssh -i `"$keyPath`" -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=accept-new"
               $scriptPath = $fallbackPs
             }
 
