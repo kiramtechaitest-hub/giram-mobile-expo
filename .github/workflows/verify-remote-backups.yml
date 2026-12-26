@@ -55,6 +55,7 @@ if (-not $psCmd) { $psCmd = Get-Command powershell.exe -ErrorAction Stop }
               if ($p -and (Test-Path -LiteralPath $p)) {
                 Remove-Item -LiteralPath $p -Recurse -Force -ErrorAction SilentlyContinue
               }
+              
             }
           }
 
