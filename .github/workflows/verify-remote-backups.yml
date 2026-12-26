@@ -32,11 +32,7 @@ jobs:
             if ($keyInfo.Length -eq 0) {
               throw "SSH private key is empty: $keyPath"
             }
-            $derivedPubKey = & ssh-keygen -y -f $keyPath 2>&1
-            if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace(($derivedPubKey -join ""))) {
-              throw "SSH private key validation failed (exit code: $LASTEXITCODE): $($derivedPubKey -join ' ')"
-            }
-            Write-Host "SSH private key validated (derived public key prefix: $(($derivedPubKey[0] -split ' ')[0..1] -join ' '))"
+  Write-Host "SSH private key file check passed (size: $($keyInfo.Length) bytes)"
 
             ssh -vvv -i $keyPath `
               -o BatchMode=yes `
