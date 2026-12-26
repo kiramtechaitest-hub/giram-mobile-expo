@@ -32,7 +32,7 @@ jobs:
             if ($keyInfo.Length -eq 0) {
               throw "SSH private key is empty: $keyPath"
             }
-  Write-Host "SSH private key file check passed (size: $($keyInfo.Length) bytes)"
+            Write-Host "SSH private key file check passed (size: $($keyInfo.Length) bytes)"
 
             ssh -vvv -i $keyPath `
               -o BatchMode=yes `
