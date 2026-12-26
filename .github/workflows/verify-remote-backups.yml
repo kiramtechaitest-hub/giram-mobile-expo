@@ -30,7 +30,11 @@ jobs:
               -o StrictHostKeyChecking=accept-new `
               -o UserKnownHostsFile=$knownHosts `
               -o ConnectTimeout=10 `
+              -o PubkeyAcceptedAlgorithms=+ssh-ed25519 `
               giram@192.168.0.138 "hostname; whoami; ls -la ~/.ssh"
+            if ($LASTEXITCODE -ne 0) {
+              throw "SSH precheck failed with exit code: $LASTEXITCODE"
+            }
 
             if (Test-Path -LiteralPath $workDir) {
               Remove-Item -LiteralPath $workDir -Recurse -Force
@@ -59,4 +63,5 @@ jobs:
               }
             }
           }
+
 
