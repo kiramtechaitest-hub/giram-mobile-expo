@@ -10,7 +10,7 @@ jobs:
     runs-on: [self-hosted, giram-ai]
     steps:
       - name: Run backup verification via RUNNER_TEMP bypass
-        shell: pwsh
+        shell: powershell
         run: |
           $ErrorActionPreference = "Stop"
 
@@ -47,8 +47,8 @@ jobs:
             }
 
             $psCmd = Get-Command pwsh -ErrorAction SilentlyContinue
-if (-not $psCmd) { $psCmd = Get-Command powershell.exe -ErrorAction Stop }
-& $psCmd.Source -NoProfile -ExecutionPolicy Bypass -File $scriptPath
+            if (-not $psCmd) { $psCmd = Get-Command powershell.exe -ErrorAction Stop }
+            & $psCmd.Source -NoProfile -ExecutionPolicy Bypass -File $scriptPath
           }
           finally {
             foreach ($p in @($workDir, $bareDir, $knownHosts, $fallbackPs)) {
