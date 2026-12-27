@@ -7,13 +7,16 @@ on:
 
 jobs:
   verify:
-    runs-on: self-hosted
+    runs-on: [self-hosted, giram-ai]
     steps:
       - name: Run backup verification via RUNNER_TEMP bypass
         shell: pwsh
         env:
           RUN_ID: ${{ github.run_id }}
           RUN_ATTEMPT: ${{ github.run_attempt }}
+          REF_NAME: ${{ github.ref_name }}
+          SERVER_URL: ${{ github.server_url }}
+          REPO_SLUG: ${{ github.repository }}
           RUNNER_TEMP: ${{ runner.temp }}
           SRC_KEY: C:\actions-runner-giram-ai\.ssh\id_ed25519_giram_backup_v2
           RUNNER_ACCT: DESKTOP-VDCMAPA\giram-runner
@@ -27,26 +30,64 @@ jobs:
           $sshDir     = Join-Path $env:RUNNER_TEMP "ssh-$runTag"
           $tempKey    = Join-Path $sshDir "id_ed25519"
           $knownHosts = Join-Path $sshDir "known_hosts"
+          $fallbackPs = Join-Path $env:RUNNER_TEMP "verify-run-$runTag.ps1"
+          $repoUrl    = "$env:SERVER_URL/$env:REPO_SLUG.git"
 
           New-Item -ItemType Directory -Path $workDir, $bareDir, $sshDir -Force | Out-Null
           try {
+              if (-not (Test-Path -LiteralPath $env:SRC_KEY -PathType Leaf)) {
+                  throw "SSH private key not found: $env:SRC_KEY"
+              }
+              $keyInfo = Get-Item -LiteralPath $env:SRC_KEY
+              if ($keyInfo.Length -eq 0) {
+                  throw "SSH private key is empty: $env:SRC_KEY"
+              }
+              Write-Host "SSH private key file check passed (size: $($keyInfo.Length) bytes)"
+
               Copy-Item -Path $env:SRC_KEY -Destination $tempKey -Force
 
               icacls $tempKey /inheritance:r | Out-Null
               icacls $tempKey /grant:r "NT AUTHORITY\SYSTEM:(R)" "$env:RUNNER_ACCT`:(R)" | Out-Null
 
-              $sshOpts = @(
-                  "-i", $tempKey,
-                  "-o", "UserKnownHostsFile=$knownHosts",
-                  "-o", "StrictHostKeyChecking=yes",
-                  "-o", "IdentitiesOnly=yes"
-              )
-              ssh @sshOpts $env:REMOTE_HOST "echo ok"
+              ssh -vvv -i $tempKey `
+                  -o BatchMode=yes `
+                  -o IdentitiesOnly=yes `
+                  -o StrictHostKeyChecking=accept-new `
+                  -o UserKnownHostsFile=$knownHosts `
+                  -o ConnectTimeout=10 `
+                  -o PubkeyAcceptedAlgorithms=+ssh-ed25519 `
+                  $env:REMOTE_HOST "hostname; whoami; ls -la ~/.ssh"
+              if ($LASTEXITCODE -ne 0) {
+                  throw "SSH precheck failed with exit code: $LASTEXITCODE"
+              }
+
+              git clone --depth 1 --branch $env:REF_NAME $repoUrl $workDir
+              if ($LASTEXITCODE -ne 0) {
+                  throw "git clone failed with exit code: $LASTEXITCODE"
+              }
+
+              $scriptPath = Join-Path $workDir "scripts\verify-remote-backups.ps1"
+              if (-not (Test-Path -LiteralPath $scriptPath)) {
+                  git clone --bare --depth 1 --branch $env:REF_NAME $repoUrl $bareDir
+                  if ($LASTEXITCODE -ne 0) {
+                      throw "bare git clone failed with exit code: $LASTEXITCODE"
+                  }
+                  git --git-dir=$bareDir show "HEAD:scripts/verify-remote-backups.ps1" |
+                      Set-Content -LiteralPath $fallbackPs -Encoding UTF8
+                  $scriptPath = $fallbackPs
+              }
+
+              $psCmd = Get-Command pwsh -ErrorAction SilentlyContinue
+              if (-not $psCmd) { $psCmd = Get-Command powershell.exe -ErrorAction Stop }
+              & $psCmd.Source -NoProfile -ExecutionPolicy Bypass -File $scriptPath -KeyPath $tempKey
+              if ($LASTEXITCODE -ne 0) {
+                  throw "verify-remote-backups.ps1 failed with exit code: $LASTEXITCODE"
+              }
           }
           finally {
-              foreach ($p in @($sshDir, $bareDir, $workDir)) {
-                  if (Test-Path $p) {
-                      Remove-Item -Path $p -Recurse -Force -ErrorAction SilentlyContinue
+              foreach ($p in @($sshDir, $bareDir, $workDir, $fallbackPs)) {
+                  if ($p -and (Test-Path -LiteralPath $p)) {
+                      Remove-Item -LiteralPath $p -Recurse -Force -ErrorAction SilentlyContinue
                   }
               }
           }
