@@ -2,36 +2,15 @@ $ErrorActionPreference = "Stop"
 $tmpDir = Join-Path $env:RUNNER_TEMP ("ai-smoke-" + [guid]::NewGuid().ToString("N").Substring(0, 8))
 $tmpKey = Join-Path $tmpDir "id_ed25519_runner"
 New-Item -ItemType Directory -Path $tmpDir -Force | Out-Null
-
 try {
   Copy-Item -Path $env:RUNNER_KEY_PATH -Destination $tmpKey -Force
   icacls $tmpKey /inheritance:r | Out-Null
   icacls $tmpKey /grant:r ($env:USERNAME + ":(R)") | Out-Null
-
   $promptB64 = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($env:SMOKE_PROMPT))
-  $lines = @(
-    "set -euo pipefail",
-    "echo '=== GATEWAY ==='",
-    "for p in /healthz /docs /openapi.json; do c=`$(curl -s -o /dev/null -w '%{http_code}' --max-time 3 http://127.0.0.1:8080`${p}); echo `"`${p} -> `${c}`"; done",
-    "echo '=== OLLAMA PS ==='",
-    "curl -fsS --max-time 10 http://127.0.0.1:11434/api/ps | head -c 240; echo ''",
-    "echo '=== EMBED ==='",
-    "curl -fsS --max-time 60 http://127.0.0.1:11434/api/embed -H 'Content-Type: application/json' -d '{\"model\":\"bge-m3:latest\",\"input\":\"ci-smoke\"}' | head -c 120; echo ''",
-    "echo '=== GENERATE ==='",
-    "P=`$(printf '%s' '$promptB64' | base64 -d)",
-    "PAYLOAD=`$(SMOKE_P=`"`$P`" python3 -c 'import json,os;print(json.dumps({\"model\":\"qwen3:14b\",\"prompt\":os.environ[\"SMOKE_P\"],\"stream\":False,\"think\":False,\"options\":{\"num_predict\":16}}))')",
-    "curl -fsS --max-time 180 http://127.0.0.1:11434/api/generate -H 'Content-Type: application/json' -d `"`$PAYLOAD`" | head -c 240; echo ''",
-    "echo '=== GPU ==='",
-    "nvidia-smi --query-gpu=index,memory.used,memory.free --format=csv,noheader"
-  )
-  $payload = (($lines -join "`n") -replace "`r", "").TrimStart([char]0xFEFF) + "`n"
-  $bytes = [System.Text.Encoding]::UTF8.GetBytes($payload)
-  $scriptFile = Join-Path $tmpDir "remote.sh"
-  [System.IO.File]::WriteAllBytes($scriptFile, $bytes)
-
-  Get-Content -Path $scriptFile -Raw | ssh -i $tmpKey -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new -o ConnectTimeout=10 $env:REMOTE_HOST "tr -d '\r' | sed '1s/^\xEF\xBB\xBF//' | bash -s"
+  $bashB64 = 'c2V0IC1ldW8gcGlwZWZhaWwKZWNobyAiPT09IEdBVEVXQVkgPT09Igpmb3IgdSBpbiAvaGVhbHRoeiAvZG9jcyAvb3BlbmFwaS5qc29uOyBkbwogIGM9JChjdXJsIC1zIC1vIC9kZXYvbnVsbCAtdyAiJXtodHRwX2NvZGV9IiAtLW1heC10aW1lIDMgImh0dHA6Ly8xMjcuMC4wLjE6ODA4MCR7dX0iKQogIGVjaG8gIiR7dX0gLT4gJHtjfSIKZG9uZQplY2hvICI9PT0gT0xMQU1BIFBTID09PSIKY3VybCAtZnNTIC0tbWF4LXRpbWUgMTAgaHR0cDovLzEyNy4wLjAuMToxMTQzNC9hcGkvcHMgfCBoZWFkIC1jIDI0MDsgZWNobyAiIgplY2hvICI9PT0gRU1CRUQgPT09IgpjdXJsIC1mc1MgLS1tYXgtdGltZSA2MCBodHRwOi8vMTI3LjAuMC4xOjExNDM0L2FwaS9lbWJlZCAtSCAiQ29udGVudC1UeXBlOiBhcHBsaWNhdGlvbi9qc29uIiAtZCAie1wibW9kZWxcIjpcImJnZS1tMzpsYXRlc3RcIixcImlucHV0XCI6XCJjaS1zbW9rZVwifSIgfCBoZWFkIC1jIDEyMDsgZWNobyAiIgplY2hvICI9PT0gR0VORVJBVEUgPT09IgpQUk9NUFQ9JChwcmludGYgIiVzIiAiJFNNT0tFX1BST01QVF9CNjQiIHwgYmFzZTY0IC1kKQpQQVlMT0FEPSQoU01PS0VfUD0iJFBST01QVCIgcHl0aG9uMyAtYyAiaW1wb3J0IGpzb24sb3M7cHJpbnQoanNvbi5kdW1wcyh7XCJtb2RlbFwiOlwicXdlbjM6MTRiXCIsXCJwcm9tcHRcIjpvcy5lbnZpcm9uW1wiU01PS0VfUFwiXSxcInN0cmVhbVwiOkZhbHNlLFwidGhpbmtcIjpGYWxzZSxcIm9wdGlvbnNcIjp7XCJudW1fcHJlZGljdFwiOjE2fX0pKSIpCmN1cmwgLWZzUyAtLW1heC10aW1lIDE4MCBodHRwOi8vMTI3LjAuMC4xOjExNDM0L2FwaS9nZW5lcmF0ZSAtSCAiQ29udGVudC1UeXBlOiBhcHBsaWNhdGlvbi9qc29uIiAtZCAiJFBBWUxPQUQiIHwgaGVhZCAtYyAyNDA7IGVjaG8gIiIKZWNobyAiPT09IEdQVSA9PT0iCm52aWRpYS1zbWkgLS1xdWVyeS1ncHU9aW5kZXgsbWVtb3J5LnVzZWQsbWVtb3J5LmZyZWUgLS1mb3JtYXQ9Y3N2LG5vaGVhZGVyCg=='
+  $remoteCmd = "SMOKE_PROMPT_B64=" + $promptB64 + " bash -c ""`$(printf %s " + $bashB64 + " | base64 -d | tr -d '\r')"""
+  ssh -i $tmpKey -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new -o ConnectTimeout=10 $env:REMOTE_HOST $remoteCmd
   if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-}
-finally {
+} finally {
   Remove-Item -Path $tmpDir -Recurse -Force -ErrorAction SilentlyContinue
 }
