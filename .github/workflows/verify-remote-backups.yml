@@ -18,7 +18,7 @@ jobs:
           SERVER_URL: ${{ github.server_url }}
           REPO_SLUG: ${{ github.repository }}
           RUNNER_TEMP: ${{ runner.temp }}
-          SRC_KEY: C:\actions-runner-giram-ai\.ssh\id_ed25519_giram_backup_v2
+          SRC_KEY: C:\actions-runner-giram-ai\.ssh-runner\id_ed25519_giram_runner
           RUNNER_ACCT: DESKTOP-VDCMAPA\giram-runner
           REMOTE_HOST: giram@192.168.0.138
         run: |
