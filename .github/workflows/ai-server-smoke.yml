@@ -16,7 +16,7 @@ jobs:
       RUNNER_KEY_PATH: C:\actions-runner-giram-ai\.ssh-runner\id_ed25519_giram_runner
     steps:
       - name: Run remote AI smoke test via RUNNER_TEMP
-        shell: pwsh
+        shell: powershell
         run: |
           $ErrorActionPreference = "Stop"
           $tmpDir = Join-Path $env:RUNNER_TEMP ("ai-smoke-" + [guid]::NewGuid().ToString("N").Substring(0, 8))
