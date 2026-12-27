@@ -14,10 +14,11 @@ jobs:
     env:
       REMOTE_HOST: giram@192.168.0.138
       RUNNER_KEY_PATH: C:\actions-runner-giram-ai\.ssh-runner\id_ed25519_giram_runner
+      SMOKE_PROMPT: ${{ inputs.prompt }}
     steps:
       - name: Checkout workflow scripts
         uses: actions/checkout@v4
 
       - name: Run remote AI smoke test via RUNNER_TEMP
         shell: cmd
-        run: powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -Command "$ErrorActionPreference='Stop'; $tmpDir=Join-Path $env:RUNNER_TEMP ('ai-smoke-'+[guid]::NewGuid().ToString('N').Substring(0,8)); $tmpKey=Join-Path $tmpDir 'id_ed25519_runner'; New-Item -ItemType Directory -Path $tmpDir -Force | Out-Null; try { Copy-Item -Path $env:RUNNER_KEY_PATH -Destination $tmpKey -Force; icacls $tmpKey /inheritance:r | Out-Null; icacls $tmpKey /grant:r ($env:USERNAME+':(R)') | Out-Null; Get-Content -Path '.github\scripts\ai-smoke.sh' -Raw | ssh -i $tmpKey -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new -o ConnectTimeout=10 $env:REMOTE_HOST 'tr -d '\\r' | sed '1s/^\\xEF\\xBB\\xBF//' | bash -s' } finally { if (Test-Path $tmpDir) { Remove-Item -Path $tmpDir -Recurse -Force -ErrorAction SilentlyContinue } }"
+        run: powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -Command "$ErrorActionPreference='Stop'; $tmpDir=Join-Path $env:RUNNER_TEMP ('ai-smoke-'+[guid]::NewGuid().ToString('N').Substring(0,8)); $tmpKey=Join-Path $tmpDir 'id_ed25519_runner'; New-Item -ItemType Directory -Path $tmpDir -Force | Out-Null; try { Copy-Item -Path $env:RUNNER_KEY_PATH -Destination $tmpKey -Force; icacls $tmpKey /inheritance:r | Out-Null; icacls $tmpKey /grant:r ($env:USERNAME+':(R)') | Out-Null; $b64=[Convert]::ToBase64String([System.Text.Encoding]::UTF8.GetBytes($env:SMOKE_PROMPT)); $script=([System.IO.File]::ReadAllText('.github\scripts\ai-smoke.sh') -replace \"`r`n\",\"`n\"); $cmd=\"SMOKE_PROMPT=`$(printf '%s' '$b64' | base64 -d) bash -s\"; $script | ssh -i $tmpKey -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new -o ConnectTimeout=10 $env:REMOTE_HOST $cmd } finally { if (Test-Path $tmpDir) { Remove-Item -Path $tmpDir -Recurse -Force -ErrorAction SilentlyContinue } }"
