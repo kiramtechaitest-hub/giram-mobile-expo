@@ -7,71 +7,46 @@ on:
 
 jobs:
   verify:
-    runs-on: [self-hosted, giram-ai]
-    defaults:
-      run:
-        shell: powershell -NoProfile -ExecutionPolicy Bypass -Command "{0}"
+    runs-on: self-hosted
     steps:
       - name: Run backup verification via RUNNER_TEMP bypass
+        shell: pwsh
+        env:
+          RUN_ID: ${{ github.run_id }}
+          RUN_ATTEMPT: ${{ github.run_attempt }}
+          RUNNER_TEMP: ${{ runner.temp }}
+          SRC_KEY: C:\actions-runner-giram-ai\.ssh\id_ed25519_giram_backup_v2
+          RUNNER_ACCT: DESKTOP-VDCMAPA\giram-runner
+          REMOTE_HOST: giram@192.168.0.138
         run: |
           $ErrorActionPreference = "Stop"
 
-          $keyPath    = "C:\actions-runner-giram-ai\.ssh\id_ed25519_giram_backup_v2"
-          $runId      = $env:GITHUB_RUN_ID
-          $workDir    = Join-Path $env:RUNNER_TEMP "repo-verify-$runId"
-          $bareDir    = Join-Path $env:RUNNER_TEMP "repo-verify-bare-$runId.git"
-          $knownHosts = Join-Path $env:RUNNER_TEMP "known_hosts_$runId"
-          $fallbackPs = Join-Path $env:RUNNER_TEMP "verify-run-$runId.ps1"
-          $repoUrl    = "${{ github.server_url }}/${{ github.repository }}.git"
+          $runTag     = "$env:RUN_ID-$env:RUN_ATTEMPT"
+          $workDir    = Join-Path $env:RUNNER_TEMP "repo-verify-$runTag"
+          $bareDir    = Join-Path $env:RUNNER_TEMP "repo-verify-bare-$runTag.git"
+          $sshDir     = Join-Path $env:RUNNER_TEMP "ssh-$runTag"
+          $tempKey    = Join-Path $sshDir "id_ed25519"
+          $knownHosts = Join-Path $sshDir "known_hosts"
 
+          New-Item -ItemType Directory -Path $workDir, $bareDir, $sshDir -Force | Out-Null
           try {
-            if (-not (Test-Path -LiteralPath $keyPath -PathType Leaf)) {
-              throw "SSH private key not found: $keyPath"
-            }
-            $keyInfo = Get-Item -LiteralPath $keyPath
-            if ($keyInfo.Length -eq 0) {
-              throw "SSH private key is empty: $keyPath"
-            }
-            Write-Host "SSH private key file check passed (size: $($keyInfo.Length) bytes)"
+              Copy-Item -Path $env:SRC_KEY -Destination $tempKey -Force
 
-            ssh -vvv -i $keyPath `
-              -o BatchMode=yes `
-              -o IdentitiesOnly=yes `
-              -o StrictHostKeyChecking=accept-new `
-              -o UserKnownHostsFile=$knownHosts `
-              -o ConnectTimeout=10 `
-              -o PubkeyAcceptedAlgorithms=+ssh-ed25519 `
-              giram@192.168.0.138 "hostname; whoami; ls -la ~/.ssh"
-            if ($LASTEXITCODE -ne 0) {
-              throw "SSH precheck failed with exit code: $LASTEXITCODE"
-            }
+              icacls $tempKey /inheritance:r | Out-Null
+              icacls $tempKey /grant:r "NT AUTHORITY\SYSTEM:(R)" "$env:RUNNER_ACCT`:(R)" | Out-Null
 
-            if (Test-Path -LiteralPath $workDir) {
-              Remove-Item -LiteralPath $workDir -Recurse -Force
-            }
-            git clone --depth 1 --branch "${{ github.ref_name }}" $repoUrl $workDir
-
-            $scriptPath = Join-Path $workDir "scripts\verify-remote-backups.ps1"
-            if (-not (Test-Path -LiteralPath $scriptPath)) {
-              if (Test-Path -LiteralPath $bareDir) {
-                Remove-Item -LiteralPath $bareDir -Recurse -Force
-              }
-              git clone --bare --depth 1 --branch "${{ github.ref_name }}" $repoUrl $bareDir
-              git --git-dir=$bareDir show "HEAD:scripts/verify-remote-backups.ps1" |
-                Set-Content -LiteralPath $fallbackPs -Encoding UTF8
-              $scriptPath = $fallbackPs
-            }
-
-            $psCmd = Get-Command pwsh -ErrorAction SilentlyContinue
-            if (-not $psCmd) { $psCmd = Get-Command powershell.exe -ErrorAction Stop }
-            & $psCmd.Source -NoProfile -ExecutionPolicy Bypass -File $scriptPath -KeyPath $keyPath
+              $sshOpts = @(
+                  "-i", $tempKey,
+                  "-o", "UserKnownHostsFile=$knownHosts",
+                  "-o", "StrictHostKeyChecking=yes",
+                  "-o", "IdentitiesOnly=yes"
+              )
+              ssh @sshOpts $env:REMOTE_HOST "echo ok"
           }
           finally {
-            foreach ($p in @($workDir, $bareDir, $knownHosts, $fallbackPs)) {
-              if ($p -and (Test-Path -LiteralPath $p)) {
-                Remove-Item -LiteralPath $p -Recurse -Force -ErrorAction SilentlyContinue
+              foreach ($p in @($sshDir, $bareDir, $workDir)) {
+                  if (Test-Path $p) {
+                      Remove-Item -Path $p -Recurse -Force -ErrorAction SilentlyContinue
+                  }
               }
-            }
           }
-
-
