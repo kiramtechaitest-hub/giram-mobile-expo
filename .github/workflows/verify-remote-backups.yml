@@ -10,7 +10,7 @@ jobs:
     runs-on: [self-hosted, giram-ai]
     steps:
       - name: Run backup verification via RUNNER_TEMP bypass
-        shell: powershell
+        shell: powershell -NoProfile -ExecutionPolicy Bypass -Command "{0}"
         env:
           RUN_ID: ${{ github.run_id }}
           RUN_ATTEMPT: ${{ github.run_attempt }}
