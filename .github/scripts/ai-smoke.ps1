@@ -6,9 +6,9 @@ try {
   Copy-Item -Path $env:RUNNER_KEY_PATH -Destination $tmpKey -Force
   icacls $tmpKey /inheritance:r | Out-Null
   icacls $tmpKey /grant:r ($env:USERNAME + ":(R)") | Out-Null
-  $promptB64 = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($env:SMOKE_PROMPT))
-  $remoteCmd = "SMOKE_PROMPT_B64=" + $promptB64 + " bash -c ""set +x; `$(printf %s " + $bashB64 + " | base64 -d | tr -d '\r')"""
-  ssh -i $tmpKey -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new -o ConnectTimeout=10 $env:REMOTE_HOST $remoteCmd
+  $b64 = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($env:SMOKE_PROMPT))
+  $cmd = "set -euo pipefail; for u in /healthz /docs /openapi.json; do printf 'GW %s=%s\n' ""$u"" ""$(curl -s -o /dev/null -w '%{http_code}' --max-time 3 http://127.0.0.1:8080${u})""; done; curl -fsS --max-time 60 http://127.0.0.1:11434/api/embed -H 'Content-Type: application/json' -d '{\"model\":\"bge-m3:latest\",\"input\":\"ci-smoke\"}' | head -c 80; echo ''; P=$(printf '%s'  | base64 -d); PAY=$(SMOKE_P=""$P"" python3 -c 'import json,os;print(json.dumps({\"model\":\"qwen3:14b\",\"prompt\":os.environ[\"SMOKE_P\"],\"stream\":False,\"think\":False,\"options\":{\"num_predict\":16}}))'); curl -fsS --max-time 180 http://127.0.0.1:11434/api/generate -H 'Content-Type: application/json' -d ""$PAY"" | head -c 160; echo ''; nvidia-smi --query-gpu=index,memory.used,memory.free --format=csv,noheader"
+  ssh -i $tmpKey -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new -o ConnectTimeout=10 $env:REMOTE_HOST $cmd
   if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 } finally {
   Remove-Item -Path $tmpDir -Recurse -Force -ErrorAction SilentlyContinue
